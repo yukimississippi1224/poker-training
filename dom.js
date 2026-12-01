@@ -1,5 +1,5 @@
 // Small HTML helpers shared by the views.
-import { R, KEYS, gridName } from "../core/range.js";
+import { R, KEYS, gridName } from "./range.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const pc = (x) => Math.round(x * 100) + "%";

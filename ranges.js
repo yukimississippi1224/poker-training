@@ -1,5 +1,5 @@
 // Range study: browse a chart, or paint it from memory and get graded.
-import { actionNames, usedActions } from "../core/spot.js";
+import { actionNames, usedActions } from "./spot.js";
 import { esc, pc, COL, gridHTML, mixBar, legend } from "./dom.js";
 import { spotSummary } from "./quiz.js";
 

@@ -1,11 +1,11 @@
 // Offline cache. Bump VERSION whenever any app file changes so phones pick up the update.
 const VERSION = "pf4-v6";
 const FILES = [
-  "./", "index.html", "styles.css", "manifest.webmanifest", "data/spots.json", "data/scenarios.json",
-  "src/app.js", "src/store.js", "src/cloud.js",
-  "src/core/range.js", "src/core/spot.js", "src/core/scoring.js", "src/core/learning.js", "src/core/insights.js", "src/core/scenario.js",
-  "src/ui/dom.js", "src/ui/quiz.js", "src/ui/ranges.js", "src/ui/stats.js", "src/ui/table.js",
-  "icons/icon.svg", "icons/icon-180.png", "icons/icon-512.png",
+  "./", "index.html", "styles.css", "manifest.webmanifest", "spots.json", "scenarios.json",
+  "app.js", "store.js", "cloud.js",
+  "range.js", "spot.js", "scoring.js", "learning.js", "insights.js", "scenario.js",
+  "dom.js", "quiz.js", "ranges.js", "stats.js", "table.js",
+  "icon.svg", "icon-180.png", "icon-512.png",
 ];
 
 self.addEventListener("install", (e) => {

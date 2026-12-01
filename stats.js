@@ -1,6 +1,6 @@
 // Progress, weak spots, review deck status, and the data/import screen.
-import { KINDS } from "../core/spot.js";
-import { spotSkill, activeKeys, GRADUATED } from "../core/learning.js";
+import { KINDS } from "./spot.js";
+import { spotSkill, activeKeys, GRADUATED } from "./learning.js";
 import { esc, pc } from "./dom.js";
 import { spotSummary } from "./quiz.js";
 

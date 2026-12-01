@@ -1,6 +1,6 @@
 // Oval poker table: six seats around a felt, bets in front of players, board and pot in the middle.
-import { POS } from "../core/range.js";
-import { tableOf } from "../core/spot.js";
+import { POS } from "./range.js";
+import { tableOf } from "./spot.js";
 import { esc, cardHTML } from "./dom.js";
 
 // Clockwise from the hero (bottom centre), in % of the table box.

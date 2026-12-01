@@ -1,20 +1,20 @@
 // App controller: state, persistence, events, rendering.
-import { finalize, importSpots } from "./core/range.js";
-import { optionsOf, catOf, CATS } from "./core/spot.js";
-import { loadScenarios } from "./core/scenario.js";
-import { grade } from "./core/scoring.js";
-import { nextQuestion, updateItem, itemKey, cardsFor, dueKeys, gradePaint, GRADUATED } from "./core/learning.js";
+import { finalize, importSpots } from "./range.js";
+import { optionsOf, catOf, CATS } from "./spot.js";
+import { loadScenarios } from "./scenario.js";
+import { grade } from "./scoring.js";
+import { nextQuestion, updateItem, itemKey, cardsFor, dueKeys, gradePaint, GRADUATED } from "./learning.js";
 import { store } from "./store.js";
 import { connectCloud } from "./cloud.js";
-import { quizView } from "./ui/quiz.js";
-import { rangesView } from "./ui/ranges.js";
-import { statsView, dataView } from "./ui/stats.js";
+import { quizView } from "./quiz.js";
+import { rangesView } from "./ranges.js";
+import { statsView, dataView } from "./stats.js";
 
 const TABS = [["practice", "練習", "♠"], ["review", "復習", "↻"], ["ranges", "レンジ", "▦"], ["stats", "成績", "◔"], ["data", "データ", "⋯"]];
 const rng = Math.random;
 
 export async function start(root) {
-  const [json, scJson] = await Promise.all(["data/spots.json", "data/scenarios.json"].map((u) => fetch(u).then((r) => r.json())));
+  const [json, scJson] = await Promise.all(["spots.json", "scenarios.json"].map((u) => fetch(u).then((r) => r.json())));
   const base = json.spots.map((s) => finalize(s, false));
   const sc = loadScenarios(scJson.scenarios);
   if (sc.errors.length) console.warn("scenario errors:", sc.errors);

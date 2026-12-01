@@ -1,7 +1,7 @@
 // Quiz screens: practice, review and retry share one layout.
-import { CATS, KINDS, actionNames, fmtBB, usedActions, optionsOf } from "../core/spot.js";
-import { neighbors, conceptNotes, suitednessNote } from "../core/insights.js";
-import { activeKeys, dueKeys, nextDue } from "../core/learning.js";
+import { CATS, KINDS, actionNames, fmtBB, usedActions, optionsOf } from "./spot.js";
+import { neighbors, conceptNotes, suitednessNote } from "./insights.js";
+import { activeKeys, dueKeys, nextDue } from "./learning.js";
 import { esc, pc, pc1, COL, mixBar, legend, gridHTML, relTime } from "./dom.js";
 import { tableHTML } from "./table.js";
 
