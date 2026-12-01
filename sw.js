@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION whenever any app file changes so phones pick up the update.
-const VERSION = "pf4-v8";
+const VERSION = "pf4-v9";
 const FILES = [
   "./", "index.html", "styles.css", "manifest.webmanifest", "spots.json", "scenarios.json",
   "app.js", "store.js", "cloud.js",
