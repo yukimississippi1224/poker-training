@@ -2,6 +2,7 @@
 import { finalize, importSpots } from "./range.js";
 import { optionsOf, catOf, CATS } from "./spot.js";
 import { loadScenarios } from "./scenario.js";
+import { themeOf, inTheme } from "./themes.js";
 import { grade } from "./scoring.js";
 import { closeCalls, nextQuestion, updateItem, itemKey, cardsFor, dueKeys, gradePaint, GRADUATED } from "./learning.js";
 import { store } from "./store.js";
@@ -35,7 +36,7 @@ export async function start(root) {
   rebuildSpots();
 
   const settings = { filter: "all", focus: "", hard: true, adaptive: true, sessionLen: 20, openGrid: false, playLevel: 2, playFb: "now", ...store.get("settings", {}) };
-  if (!CATS.some((c) => c[0] === settings.filter)) settings.filter = "all";
+  if (!CATS.some((c) => c[0] === settings.filter) && !themeOf(settings.filter)) settings.filter = "all";
   const newQuiz = (mode, len) => ({
     sess: { n: 0, sum: 0, ok: 0, streak: 0, misses: [], ended: false, mode, len, queue: [] },
     q: null, ans: null, lastKey: null,
@@ -68,6 +69,8 @@ export async function start(root) {
   function pool() {
     const st = state.settings;
     if (st.focus && ctx.byId[st.focus]) return [ctx.byId[st.focus]];
+    const th = themeOf(st.filter);
+    if (th) return ctx.spots.filter((s) => inTheme(s, th.id));
     if (st.filter === "hard") return ctx.spots.filter((s) => (s.fixed ? s.level === 3 : closeCalls(s).length > 0));
     return ctx.spots.filter((s) => st.filter === "all" || catOf(s.kind) === st.filter);
   }

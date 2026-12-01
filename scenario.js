@@ -39,8 +39,10 @@ export function finalizeScenario(raw) {
 
   const opts = raw.opts.map(([t, name, sub], i) => {
     if (!TONES.includes(t)) throw new Error(id + ": bad tone " + t);
-    return { k: String(i), t, name, sub: sub || "" };
+    return { k: String(i), t, name, sub: sub || "", why: raw.reasons ? raw.reasons[i] : "" };
   });
+  if (raw.reasons !== undefined && (!Array.isArray(raw.reasons) || raw.reasons.length !== raw.opts.length)) throw new Error(id + ": reasons must match opts");
+  if (raw.theme !== undefined && !Array.isArray(raw.theme)) throw new Error(id + ": theme must be a list");
   const fr = {};
   opts.forEach((o, i) => { fr[o.k] = raw.freq[i]; });
   return {

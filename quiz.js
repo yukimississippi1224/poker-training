@@ -1,6 +1,7 @@
 // Quiz screens: practice, review and retry share one layout.
 import { CATS, KINDS, actionNames, fmtBB, usedActions, optionsOf } from "./spot.js";
-import { neighbors, conceptNotes, suitednessNote } from "./insights.js";
+import { neighbors, conceptNotes, suitednessNote, rangeLogic } from "./insights.js";
+import { THEMES, THEME_PREFIX, themeOf, inTheme } from "./themes.js";
 import { activeKeys, dueKeys, nextDue } from "./learning.js";
 import { esc, pc, pc1, COL, mixBar, legend, gridHTML, relTime } from "./dom.js";
 import { tableHTML } from "./table.js";
@@ -42,14 +43,6 @@ function bandOf(f) {
 let exact = false;
 const fq = (f) => (exact ? pc(f) : bandOf(f));
 
-function optLegend(opts, fr) {
-  const seen = {};
-  return '<div class="legend">' + opts.map((o) => {
-    const n = (seen[o.t] = (seen[o.t] || 0) + 1);
-    return '<span><s style="background:' + COL[o.t] + ";opacity:" + (n > 1 ? 0.6 : 1) + '"></s>' + esc(o.name) + (o.sub && opts.filter((x) => x.name === o.name).length > 1 ? " " + esc(o.sub) : "") + " <b>" + fq(fr[o.k]) + "</b></span>";
-  }).join("") + "</div>";
-}
-
 function explainLine(opts, ans, fr, handName) {
   const name = (k) => { const o = opts.find((x) => x.k === k); return o.name + (o.sub && opts.filter((x) => x.name === o.name).length > 1 ? " " + o.sub : ""); };
   const order = opts.filter((o) => fr[o.k] > 0.005).sort((x, y) => fr[y.k] - fr[x.k]);
@@ -74,6 +67,12 @@ function controls(state, ctx) {
     h += '<optgroup label="' + l + '">' + list.map((s) => '<option value="' + esc(s.id) + '"' + (st.focus === s.id ? " selected" : "") + ">" + esc(s.label) + "</option>").join("") + "</optgroup>";
   });
   h += "</select></label></div>";
+  h += '<div class="themes" role="group" aria-label="特化モード">' + THEMES.map((th) => {
+    const on = st.filter === THEME_PREFIX + th.id && !st.focus;
+    const n = ctx.spots.filter((s) => inTheme(s, th.id)).length;
+    return '<button class="theme" data-cmd="filter" data-v="' + (on ? "all" : THEME_PREFIX + th.id) + '" aria-pressed="' + on + '"><span class="th-tag">特化</span><b>' + esc(th.name) +
+      '</b><span class="th-sub">' + esc(th.short) + " · " + n + "問</span></button>";
+  }).join("") + "</div>";
   if (st.filter === "hard" && !st.focus) h += '<p class="fine hard-note">難問：正解が割れて迷いやすいハンドと、間違えやすいシチュエーションだけを出します。</p>';
   h += '<div class="chips small">' +
     '<button class="chip" data-cmd="toggle" data-v="hard" aria-pressed="' + st.hard + '">迷う手を優先</button>' +
@@ -121,6 +120,24 @@ function rangeExtras(state, sp, cls, fr) {
   return h;
 }
 
+/** "Why" in words: the goal of the main play, one sentence of logic, then a line per option. */
+function whyBlock(opts, fr, ans, logic) {
+  const nameOf = (o) => o.name + (o.sub && opts.filter((x) => x.name === o.name).length > 1 ? " " + o.sub : "");
+  const seen = {};
+  const tone = Object.fromEntries(opts.map((o) => { const n = (seen[o.t] = (seen[o.t] || 0) + 1); return [o.k, n > 1 ? 0.6 : 1]; }));
+  const list = opts.slice().sort((x, y) => fr[y.k] - fr[x.k]);
+  let h = '<div class="why"><div class="why-head"><span class="why-q">なぜ？</span><span class="goal">' + esc(logic.goal) + "</span></div>";
+  h += '<p class="why-logic">' + esc(logic.logic) + "</p>";
+  h += '<ul class="why-opts">' + list.map((o) => {
+    const c = ["wo", "b-" + { 主力: "main", 混ぜる: "mix", まれ: "rare", なし: "none" }[bandOf(fr[o.k])]];
+    if (o.k === ans.best) c.push("is-best");
+    if (o.k === ans.a) c.push("is-you");
+    return '<li class="' + c.join(" ") + '"><div class="wo-top"><s style="background:' + COL[o.t] + ";opacity:" + tone[o.k] + '"></s><b>' + esc(nameOf(o)) + '</b><span class="wo-band">' + fq(fr[o.k]) + "</span>" +
+      (o.k === ans.a ? '<span class="wo-you">あなた</span>' : "") + "</div>" + (logic.reasons[o.k] ? "<p>" + esc(logic.reasons[o.k]) + "</p>" : "") + "</li>";
+  }).join("") + "</ul></div>";
+  return h;
+}
+
 function feedback(state) {
   const { q, ans } = state;
   const sp = q.spot, fr = sp.hands[q.cls], opts = optionsOf(sp);
@@ -129,11 +146,13 @@ function feedback(state) {
   if (ans.deckMsg) h += '<span class="deckmsg">' + esc(ans.deckMsg) + "</span>";
   h += "</div>";
   exact = !!sp.imported;
-  const shown = sp.fixed ? opts : opts.filter((o) => usedActions(sp).includes(o.k) || fr[o.k] > 0);
-  h += optBar(opts, fr) + optLegend(shown, fr);
-  h += '<p class="note">' + explainLine(opts, ans, fr, sp.fixed ? sp.made : q.cls) + "</p>";
+  h += optBar(opts, fr);
+  const logic = sp.fixed
+    ? { goal: sp.goal || "", logic: sp.logic || "", reasons: Object.fromEntries(opts.map((o) => [o.k, o.why])) }
+    : rangeLogic(sp, q.cls, fr);
+  h += logic.logic ? whyBlock(opts, fr, ans, logic) : '<p class="note">' + explainLine(opts, ans, fr, sp.fixed ? sp.made : q.cls) + "</p>";
   if (sp.fixed) {
-    h += '<p class="note">' + esc(sp.why) + "</p>";
+    h += '<h3 class="more-h">くわしく</h3><p class="note">' + esc(sp.why) + "</p>";
     if (sp.points && sp.points.length) h += '<ul class="notes">' + sp.points.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>";
     h += '<p class="fine">頻度は手作業の目安で、ソルバーの計算結果ではありません。細かい%は当てにならないので「主力（半分以上）・混ぜる（15〜50%）・まれ（15%未満）・なし」で表示しています。主力か混ぜるを選べば正解です。</p>';
   } else {
@@ -193,6 +212,9 @@ export function quizView(state, ctx) {
   const { q, ans } = state;
   const sp = q.spot, fr = sp.hands[q.cls], opts = optionsOf(sp);
   exact = !!sp.imported;
+  const th = !isReview && state.sess.mode !== "retry" && !state.settings.focus ? themeOf(state.settings.filter) : null;
+  if (th) h += '<details class="theme-intro"' + (state.sess.n === 0 && !ans ? " open" : "") + "><summary><b>" + esc(th.name) + "</b> の考え方</summary><ul>" +
+    th.principles.map((p) => "<li>" + esc(p) + "</li>").join("") + "</ul></details>";
   h += '<div class="spot-head"><span class="kind">' + esc(KINDS.find((k) => k[0] === sp.kind)?.[1] || "") + "</span><span>" + esc(sp.label) + "</span>" +
     (sp.fixed && sp.level === 3 ? '<span class="lv">難問</span>' : "") +
     (q.review ? '<span class="tag">復習</span>' : "") + "</div>";
