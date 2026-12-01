@@ -96,8 +96,25 @@ export function cardsFor(cls, rng) {
 }
 
 /** Deal for a spot. With `hard`, usually keeps the most mixed of several deals (boundary hands). */
+export const HARD_MIX = 0.2;
+
+/** Hands of a range spot whose strategy is a real mix (no action above 80%). */
+export function closeCalls(sp) {
+  return Object.keys(sp.hands).filter((h) => mixedness(sp.hands[h]) >= HARD_MIX);
+}
+
+/** hard: true leans toward mixed hands; hard: "max" deals only close calls (when the spot has any). */
 export function dealFor(sp, rng, hard) {
   if (sp.fixed) return { cards: sp.cards, cls: Object.keys(sp.hands)[0] };
+  if (hard === "max") {
+    const list = closeCalls(sp);
+    if (list.length) {
+      const w = list.map(combos), tot = w.reduce((a, b) => a + b, 0);
+      let x = rng() * tot, i = 0;
+      while (i < list.length - 1 && (x -= w[i]) > 0) i++;
+      return { cls: list[i], cards: cardsFor(list[i], rng) };
+    }
+  }
   const tries = hard && rng() < 0.75 ? 6 : 1;
   let best = null, bestScore = -1;
   for (let i = 0; i < tries; i++) {

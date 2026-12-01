@@ -27,6 +27,8 @@ export function finalizeScenario(raw) {
   if (!Array.isArray(raw.freq) || raw.freq.length !== raw.opts.length) throw new Error(id + ": freq/opts length");
   const sum = raw.freq.reduce((a, b) => a + b, 0);
   if (Math.abs(sum - 1) > 0.011) throw new Error(id + ": freq sums to " + sum);
+  const level = raw.level === undefined ? 2 : raw.level;
+  if (![1, 2, 3].includes(level)) throw new Error(id + ": level must be 1, 2 or 3");
   const cards = parseCards(raw.hand);
   const board = parseCards(raw.board);
   if (cards.length !== 2) throw new Error(id + ": hand needs 2 cards");
@@ -42,7 +44,7 @@ export function finalizeScenario(raw) {
   const fr = {};
   opts.forEach((o, i) => { fr[o.k] = raw.freq[i]; });
   return {
-    ...raw, fixed: true, label: raw.title, cards, boardCards: board, opts,
+    ...raw, level, fixed: true, label: raw.title, cards, boardCards: board, opts,
     hands: { [SCENARIO_HAND]: fr },
   };
 }

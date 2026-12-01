@@ -74,6 +74,7 @@ function controls(state, ctx) {
     h += '<optgroup label="' + l + '">' + list.map((s) => '<option value="' + esc(s.id) + '"' + (st.focus === s.id ? " selected" : "") + ">" + esc(s.label) + "</option>").join("") + "</optgroup>";
   });
   h += "</select></label></div>";
+  if (st.filter === "hard" && !st.focus) h += '<p class="fine hard-note">難問：正解が割れて迷いやすいハンドと、間違えやすいシチュエーションだけを出します。</p>';
   h += '<div class="chips small">' +
     '<button class="chip" data-cmd="toggle" data-v="hard" aria-pressed="' + st.hard + '">迷う手を優先</button>' +
     '<button class="chip" data-cmd="toggle" data-v="adaptive" aria-pressed="' + st.adaptive + '">苦手を多めに</button>' +
@@ -193,6 +194,7 @@ export function quizView(state, ctx) {
   const sp = q.spot, fr = sp.hands[q.cls], opts = optionsOf(sp);
   exact = !!sp.imported;
   h += '<div class="spot-head"><span class="kind">' + esc(KINDS.find((k) => k[0] === sp.kind)?.[1] || "") + "</span><span>" + esc(sp.label) + "</span>" +
+    (sp.fixed && sp.level === 3 ? '<span class="lv">難問</span>' : "") +
     (q.review ? '<span class="tag">復習</span>' : "") + "</div>";
   h += tableHTML(sp, q.cards, sp.fixed ? sp.made : q.cls);
   h += lineHTML(sp);

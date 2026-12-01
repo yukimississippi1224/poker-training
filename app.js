@@ -3,7 +3,7 @@ import { finalize, importSpots } from "./range.js";
 import { optionsOf, catOf, CATS } from "./spot.js";
 import { loadScenarios } from "./scenario.js";
 import { grade } from "./scoring.js";
-import { nextQuestion, updateItem, itemKey, cardsFor, dueKeys, gradePaint, GRADUATED } from "./learning.js";
+import { closeCalls, nextQuestion, updateItem, itemKey, cardsFor, dueKeys, gradePaint, GRADUATED } from "./learning.js";
 import { store } from "./store.js";
 import { connectCloud } from "./cloud.js";
 import { quizView } from "./quiz.js";
@@ -56,6 +56,7 @@ export async function start(root) {
   function pool() {
     const st = state.settings;
     if (st.focus && ctx.byId[st.focus]) return [ctx.byId[st.focus]];
+    if (st.filter === "hard") return ctx.spots.filter((s) => (s.fixed ? s.level === 3 : closeCalls(s).length > 0));
     return ctx.spots.filter((s) => st.filter === "all" || catOf(s.kind) === st.filter);
   }
 
@@ -71,7 +72,7 @@ export async function start(root) {
       return nextQuestion({ spots: ctx.spots, deck: state.deck, log: state.log, rng, now: state.reviewAhead ? Infinity : state.now, reviewOnly: true, exclude: z.lastKey });
     }
     const st = state.settings;
-    return nextQuestion({ spots: pool(), deck: state.deck, log: state.log, rng, now: state.now, hard: st.hard, adaptive: st.adaptive, reviewShare: 0.25, exclude: z.lastKey });
+    return nextQuestion({ spots: pool(), deck: state.deck, log: state.log, rng, now: state.now, hard: st.filter === "hard" && !st.focus ? "max" : st.hard, adaptive: st.adaptive, reviewShare: 0.25, exclude: z.lastKey });
   }
 
   function ensureQuestion() {

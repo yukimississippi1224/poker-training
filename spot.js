@@ -2,7 +2,7 @@
 import { POS, KEYS } from "./range.js";
 
 /** Quiz categories shown as filter chips. */
-export const CATS = [["all", "すべて"], ["pre", "プリフロップ"], ["flop", "フロップ"], ["turn", "ターン"], ["river", "リバー"]];
+export const CATS = [["all", "すべて"], ["pre", "プリフロップ"], ["flop", "フロップ"], ["turn", "ターン"], ["river", "リバー"], ["hard", "難問"]];
 /** Finer kinds, used for grouping and stats. */
 export const KINDS = [["rfi", "オープン"], ["vs_open", "vs オープン"], ["vs_3bet", "vs 3bet"], ["pre", "特殊プリフロップ"], ["flop", "フロップ"], ["turn", "ターン"], ["river", "リバー"]];
 export const KIND_LABEL = Object.fromEntries(KINDS);

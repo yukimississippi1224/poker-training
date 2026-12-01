@@ -169,6 +169,7 @@ textarea { width: 100%; min-height: 150px; background: var(--ink); color: var(--
 .spot-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--chalk); margin: 2px 0 2px; }
 .spot-head .kind { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .06em; color: var(--ink); background: var(--raise); border-radius: 4px; padding: 1px 6px; }
 .spot-head .tag { margin-left: auto; }
+.spot-head .lv { font-size: 10.5px; color: var(--allin); border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
 .ptable { position: relative; width: 100%; aspect-ratio: 10 / 11; max-height: 470px; margin: 0 auto 4px; }
 .ptable > .rail { position: absolute; left: 3%; right: 3%; top: 9%; bottom: 19%; border-radius: 999px; padding: 11px;
   background: linear-gradient(160deg, #6b4428 0%, #4a2d18 45%, #2b190c 100%);
