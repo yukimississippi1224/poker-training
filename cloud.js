@@ -4,7 +4,7 @@
 // Everything here is best-effort: any failure leaves the local copy as the source of truth.
 import { store } from "./store.js";
 
-const KEYS = ["settings", "log", "deck", "paint-best", "import", "reset-at"];
+const KEYS = ["settings", "log", "deck", "paint-best", "import", "reset-at", "play"];
 const CHUNK = 600; // log entries per document (documents are capped at 256 KiB)
 const LOG_MAX = 3000;
 
@@ -46,7 +46,7 @@ export function mergeAll(local, remote) {
   out["paint-best"] = pb;
 
   // Whole-value keys: the most recently changed copy wins.
-  ["settings", "import"].forEach((k) => {
+  ["settings", "import", "play"].forEach((k) => {
     const w = later({ t: local.mt?.[k] || 0, v: local[k] }, { t: remote.mt?.[k] || 0, v: remote[k] });
     if (w.v !== undefined) out[k] = w.v;
   });

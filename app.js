@@ -9,8 +9,12 @@ import { connectCloud } from "./cloud.js";
 import { quizView } from "./quiz.js";
 import { rangesView } from "./ranges.js";
 import { statsView, dataView } from "./stats.js";
+import { playView } from "./play.js";
+import { newTable, startHand, act, nextButton } from "./holdem.js";
+import { botAction } from "./bot.js";
+import { coach } from "./coach.js";
 
-const TABS = [["practice", "練習", "♠"], ["review", "復習", "↻"], ["ranges", "レンジ", "▦"], ["stats", "成績", "◔"], ["data", "データ", "⋯"]];
+const TABS = [["practice", "練習", "♠"], ["play", "対戦", "♣"], ["review", "復習", "↻"], ["ranges", "レンジ", "▦"], ["stats", "成績", "◔"], ["data", "データ", "⋯"]];
 const rng = Math.random;
 
 export async function start(root) {
@@ -30,7 +34,7 @@ export async function start(root) {
   }
   rebuildSpots();
 
-  const settings = { filter: "all", focus: "", hard: true, adaptive: true, sessionLen: 20, openGrid: false, ...store.get("settings", {}) };
+  const settings = { filter: "all", focus: "", hard: true, adaptive: true, sessionLen: 20, openGrid: false, playLevel: 2, playFb: "now", ...store.get("settings", {}) };
   if (!CATS.some((c) => c[0] === settings.filter)) settings.filter = "all";
   const newQuiz = (mode, len) => ({
     sess: { n: 0, sum: 0, ok: 0, streak: 0, misses: [], ended: false, mode, len, queue: [] },
@@ -44,12 +48,20 @@ export async function start(root) {
     deck: store.get("deck", {}),
     paintBest: store.get("paint-best", {}),
     rg: { id: ctx.rangeSpots[0] && ctx.rangeSpots[0].id, mode: "view", sel: null, brush: "r", paint: {}, result: null, showAnswer: false },
+    play: null, playStats: { hands: 0, net: 0, n: 0, sum: 0, ...store.get("play", {}) },
     sync: "local", reviewAhead: false, importText: "", msg: null, confirmReset: false, now: Date.now(),
   };
   if (!TABS.some((t) => t[0] === state.tab)) state.tab = "practice";
   if (settings.focus && !ctx.byId[settings.focus]) settings.focus = "";
 
   const saveSettings = () => store.set("settings", state.settings);
+  const HERO = 0;
+  const newPlay = () => ({
+    table: newTable({ button: Math.floor(rng() * 6) }), hand: null, handNo: 0, heroSeat: HERO, decisions: [], last: null, reveal: false,
+    sess: { hands: 0, net: 0, n: 0, sum: 0 }, heroStats: { faced: 0, foldsToBet: 0, aggr: 0, passive: 0 },
+    get level() { return state.settings.playLevel; }, get fb() { return state.settings.playFb; },
+  });
+  state.play = newPlay();
   const isQuizTab = () => state.tab === "practice" || state.tab === "review";
   const qz = () => state.quiz[state.tab];
 
@@ -144,10 +156,72 @@ export async function start(root) {
     ensureQuestion();
     let main;
     if (isQuizTab()) main = quizView({ ...state, ...qz() }, ctx);
+    else if (state.tab === "play") main = playView(state);
     else if (state.tab === "ranges") main = rangesView(state, ctx);
     else if (state.tab === "stats") main = statsView(state, ctx);
     else main = dataView(state, ctx);
     root.innerHTML = header() + '<main id="main">' + main + "</main>" + nav();
+  }
+
+  // ---------- Play mode ----------
+  let botTimer = 0;
+  const P = () => state.play;
+  function runBots() {
+    clearTimeout(botTimer);
+    const pl = P(), h = pl.hand;
+    if (!h || state.tab !== "play") return;
+    if (h.done) return;
+    if (h.toAct === pl.heroSeat) return;
+    const heroOut = h.players[pl.heroSeat].folded;
+    botTimer = setTimeout(() => {
+      if (state.tab !== "play" || P().hand !== h || h.done) return;
+      act(h, botAction(h, pl.level, { spots: ctx.rangeSpots, rng, heroSeat: pl.heroSeat, heroStats: pl.heroStats }));
+      if (h.done) handEnd();
+      render();
+      runBots();
+    }, heroOut ? 140 : 650);
+  }
+  function handEnd() {
+    const pl = P(), net = pl.hand.result.net[pl.heroSeat];
+    pl.sess.hands++; pl.sess.net = Math.round((pl.sess.net + net) * 100) / 100;
+    const ps = state.playStats;
+    ps.hands++; ps.net = Math.round((ps.net + net) * 100) / 100;
+    store.set("play", ps);
+  }
+  function dealHand() {
+    const pl = P();
+    if (pl.hand) nextButton(pl.table);
+    pl.hand = startHand(pl.table, rng);
+    pl.handNo++; pl.decisions = []; pl.last = null; pl.reveal = false;
+    render(); window.scrollTo(0, 0);
+    runBots();
+  }
+  function heroAct(v) {
+    const pl = P(), h = pl.hand;
+    if (!h || h.done || h.toAct !== pl.heroSeat) return;
+    const [type, to] = v.split(":");
+    const a = { type, to: to ? +to : undefined };
+    const d = coach(h, a, { spots: ctx.rangeSpots, rng });
+    if (type === "raise") d.chosen += " " + Math.round(+to * 10) / 10 + "bb";
+    // Preflop decisions in a plain range spot also feed the review deck.
+    if (d.spotId) {
+      const key = itemKey(d.spotId, d.cls), before = state.deck[key], after = updateItem(before, d.correct, Date.now());
+      if (after) { state.deck[key] = after; store.set("deck", state.deck); }
+      if (!before && after) d.deckMsg = "この手は復習デッキに入りました";
+    }
+    if (h.street > 0) {
+      const hs = pl.heroStats;
+      if (h.currentBet > h.players[pl.heroSeat].bet) { hs.faced++; if (type === "fold") hs.foldsToBet++; }
+      if (type === "raise" || type === "allin") hs.aggr++; else if (type !== "fold") hs.passive++;
+    }
+    pl.decisions.push(d); pl.last = d;
+    pl.sess.n++; pl.sess.sum += d.score;
+    state.playStats.n++; state.playStats.sum += d.score;
+    act(h, a);
+    if (h.done) handEnd();
+    render();
+    if (pl.fb === "now") { const el = document.getElementById("fb"); if (el) el.scrollIntoView({ block: "nearest" }); }
+    runBots();
   }
 
   // ---------- Events ----------
@@ -156,7 +230,14 @@ export async function start(root) {
       state.tab = v; store.set("tab", v); state.msg = null; state.confirmReset = false;
       if (v === "review") { state.reviewAhead = false; const z = state.quiz.review; if (!z.ans) z.q = null; }
       render(); window.scrollTo(0, 0);
+      runBots();
     },
+    "next-hand"() { dealHand(); },
+    pact(v) { heroAct(v); },
+    plevel(v) { state.settings.playLevel = +v; saveSettings(); render(); },
+    pfb(v) { state.settings.playFb = v; saveSettings(); render(); },
+    reveal() { P().reveal = !P().reveal; render(); },
+    "psess-reset"() { P().sess = { hands: 0, net: 0, n: 0, sum: 0 }; render(); },
     filter(v) { state.settings.filter = v; state.settings.focus = ""; saveSettings(); if (!qz().ans) qz().q = null; render(); },
     toggle(v) { state.settings[v] = !state.settings[v]; saveSettings(); render(); },
     sesslen(v) { state.settings.sessionLen = +v; saveSettings(); const z = state.quiz.practice; if (z.sess.mode === "practice") z.sess.len = +v; render(); },
@@ -284,6 +365,7 @@ export async function start(root) {
     state.log = m.log || [];
     state.deck = m.deck || {};
     state.paintBest = m["paint-best"] || {};
+    if (m.play) state.playStats = { hands: 0, net: 0, n: 0, sum: 0, ...m.play };
     if (m.settings) Object.assign(state.settings, m.settings);
     if (state.settings.focus && !ctx.byId[state.settings.focus]) state.settings.focus = "";
     if (m.import) { imported = m.import.map((x) => finalize(x, true)); rebuildSpots(); }

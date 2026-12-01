@@ -4,15 +4,15 @@ import { tableOf } from "./spot.js";
 import { esc, cardHTML } from "./dom.js";
 
 // Clockwise from the hero (bottom centre), in % of the table box.
-const SEAT = [[50, 92], [11, 70], [11, 25], [50, 6], [89, 25], [89, 70]];
-const BET = [[50, 58], [27, 62], [27, 26], [50, 19], [73, 26], [73, 62]];
-const DEALER = [[31, 79], [22, 56], [15, 39], [63, 13], [85, 39], [78, 56]];
-const CENTER = [50, 42];
+export const SEAT = [[50, 92], [11, 70], [11, 25], [50, 6], [89, 25], [89, 70]];
+export const BET = [[50, 58], [27, 62], [27, 26], [50, 19], [73, 26], [73, 62]];
+export const DEALER = [[31, 79], [22, 56], [15, 39], [63, 13], [85, 39], [78, 56]];
+export const CENTER = [50, 42];
 
 const fmt = (x) => String(Math.round(x * 10) / 10);
 const at = ([x, y]) => "left:" + x + "%;top:" + y + "%";
 
-function chips(amount) {
+export function chips(amount) {
   // A few stacked chips; colour by size so big bets read differently from blinds.
   const col = amount >= 20 ? "var(--chip-big)" : amount >= 5 ? "var(--chip-mid)" : amount >= 2 ? "var(--chip-sm)" : "var(--chip-xs)";
   const n = amount >= 20 ? 4 : amount >= 5 ? 3 : amount >= 2 ? 2 : 1;
