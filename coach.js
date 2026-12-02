@@ -2,9 +2,9 @@
 // Preflop uses the range data when a spot matches; postflop compares simulated equity
 // (against the opponents' estimated ranges) with pot odds. Both are guides, not solver output.
 import { grade } from "./scoring.js";
-import { equity, describe } from "./cards.js";
+import { equityDetail, outsOf, describe, CAT } from "./cards.js";
 import { STREET } from "./holdem.js";
-import { preStrategy, rangeWeight, decisionFacts } from "./reads.js";
+import { preStrategy, rangeWeight, rangeText, decisionFacts } from "./reads.js";
 
 const pc = (x) => Math.round(x * 100) + "%";
 const bb = (x) => Math.round(x * 10) / 10 + "bb";
@@ -56,7 +56,8 @@ function postflop(h, i, a, ctx) {
   const f = decisionFacts(h, i);
   const facing = f.L.toCall > 0;
   const n = f.opps.length;
-  const E = equity(p.cards, h.board, f.opps.map((q) => rangeWeight(h, q.seat)), ctx.iters || 600, ctx.rng);
+  const D = equityDetail(p.cards, h.board, f.opps.map((q) => rangeWeight(h, q.seat)), ctx.iters || 600, ctx.rng);
+  const E = D.eq;
   const river = h.street === 3;
   const valueTh = n === 1 ? 0.6 : n === 2 ? 0.5 : 0.42, medTh = n === 1 ? 0.38 : 0.28;
   const raiseTh = (n === 1 ? 0.72 : 0.62);
@@ -86,7 +87,32 @@ function postflop(h, i, a, ctx) {
   if (facing) lines.push("コールに必要な勝率 <b>" + pc(f.need) + "</b>（ポット " + bb(f.pot) + " に " + bb(f.L.toCall) + " 払う）。");
   lines.push(why);
   if (key === "a" && fr.a < 0.03) lines.push("オールインはスタックに対して大きすぎます。弱い手は降りて、強い手だけが残る打ち方になります。");
-  return { ...g, street: h.street, src: "equity", eq: E, need: f.need, chosen: nm[key], bestName: nm[g.best], fr, lines };
+  const basis = equityBasis(h, i, f, D, river, n);
+  return { ...g, street: h.street, src: "equity", eq: E, need: f.need, chosen: nm[key], bestName: nm[g.best], fr, lines, basis };
+}
+
+/** How the estimated equity was reached, line by line (HTML). */
+function equityBasis(h, i, f, D, river, n) {
+  const p = h.players[i], out = [];
+  out.push("<b>想定した相手の手</b>");
+  f.opps.forEach((q) => out.push(rangeText(h, q.seat)));
+  out.push("<b>計算のしかた</b>");
+  out.push("この想定に合う相手の手と、" + (river ? "（リバーなので残りのカードはなし）" : "まだ出ていない" + (5 - h.board.length) + "枚のボード") + "をランダムに " + D.iters +
+    " 回配り、ショーダウンで勝った割合を数えました（引き分けは人数で割る）。回数が有限なので ±2〜3% ほどぶれます。");
+  out.push("<b>内訳</b>");
+  out.push("勝ち " + pc(D.win) + " / 引き分け " + pc(D.tie) + " / 負け " + pc(D.lose) + "（" + (n > 1 ? n + " 人全員に勝つ必要があるので、相手が多いほど下がります" : "相手は 1 人") + "）。");
+  if (D.ahead !== null && !river) out.push("今のボードの時点でリードしている割合は約 " + pc(D.ahead) + "。差の " + (D.eq >= D.ahead ? "+" : "−") + pc(Math.abs(D.eq - D.ahead)) + " は、この先のカードで逆転する・される分です。");
+  const lose = Object.entries(D.beatBy).sort((a, b) => b[1] - a[1]).filter(([, c]) => c / D.iters >= 0.02).slice(0, 4);
+  if (lose.length) out.push("負けるときの相手の役: " + lose.map(([k, c]) => CAT[k] + " " + pc(c / D.iters)).join("、") + "。");
+  const outs = outsOf(p.cards, h.board);
+  if (outs) {
+    const left = 52 - 2 - h.board.length;
+    const hit = h.board.length === 3 ? 1 - ((left - outs.length) / left) * ((left - 1 - outs.length) / (left - 1)) : outs.length / left;
+    out.push("アウツ（ストレート以上になるカード）: " + outs.length + " 枚。" + (h.board.length === 3 ? "リバーまでに" : "リバーで") + "完成する確率は約 " + pc(hit) +
+      "（目安: アウツ × " + (h.board.length === 3 ? "4" : "2") + " ≒ " + outs.length * (h.board.length === 3 ? 4 : 2) + "%）。ただし完成しても相手がもっと強い役のことがあります。");
+  }
+  if (f.L.toCall > 0) out.push("<b>必要勝率</b>: コール額 " + bb(f.L.toCall) + " ÷（ポット " + bb(f.pot) + " ＋ コール額 " + bb(f.L.toCall) + "）＝ " + pc(f.need) + "。推定勝率がこれを上回ればコールで得をします。");
+  return out;
 }
 
 /**

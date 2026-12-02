@@ -83,25 +83,33 @@ export function preStrategy(spots, h, i) {
 const OPEN_W = { UTG: 0.16, HJ: 0.2, CO: 0.27, BTN: 0.43, SB: 0.4, BB: 0.15 };
 const taper = (p, x) => (p <= x ? 1 : Math.max(0, 1 - (p - x) / 0.06));
 
-/** Weight function (cards, board) => 0..1 for player j, from the actions seen so far. */
-export function rangeWeight(h, j) {
+/** What the actions so far say about player j: preflop top-x%, and how postflop action narrows it. */
+function rangeParams(h, j) {
   const pre = h.log.filter((e) => e.street === 0);
   const mine = pre.filter((e) => e.seat === j);
   const last = mine[mine.length - 1];
   const pos = h.players[j].pos;
-  let x = 1, capPremium = false;
+  let x = 1, capPremium = false, why = "プリフロップの情報なし";
   if (last) {
     const raisesBefore = pre.slice(0, pre.indexOf(last)).filter((e) => e.type === "raise" || e.type === "bet" || (e.type === "allin" && e.to > 1)).length;
-    if (last.type === "raise" || last.type === "allin") x = raisesBefore === 0 ? OPEN_W[pos] : raisesBefore === 1 ? 0.07 : 0.03;
-    else if (last.type === "call") {
-      if (raisesBefore === 0) x = pos === "SB" ? 0.6 : 0.45;
-      else if (raisesBefore === 1) { x = pos === "BB" ? 0.45 : 0.2; capPremium = true; }
-      else { x = raisesBefore === 2 ? 0.07 : 0.03; capPremium = raisesBefore === 2; }
-    }
+    if (last.type === "raise" || last.type === "allin") {
+      x = raisesBefore === 0 ? OPEN_W[pos] : raisesBefore === 1 ? 0.07 : 0.03;
+      why = raisesBefore === 0 ? pos + " からのオープン" : raisesBefore === 1 ? "3bet" : "4bet以上";
+    } else if (last.type === "call") {
+      if (raisesBefore === 0) { x = pos === "SB" ? 0.6 : 0.45; why = "リンプ・チェック"; }
+      else if (raisesBefore === 1) { x = pos === "BB" ? 0.45 : 0.2; capPremium = true; why = "オープンにコール（AA・KKなどは3betするので少なめ）"; }
+      else { x = raisesBefore === 2 ? 0.07 : 0.03; capPremium = raisesBefore === 2; why = "3bet以上にコール"; }
+    } else if (last.type === "check") why = "BBでチェック";
   }
   const post = h.log.filter((e) => e.street > 0 && e.seat === j);
   const aggr = post.some((e) => e.type === "bet" || e.type === "raise" || e.type === "allin");
   const called = post.some((e) => e.type === "call");
+  return { x, capPremium, aggr, called, why, pos };
+}
+
+/** Weight function (cards, board) => 0..1 for player j, from the actions seen so far. */
+export function rangeWeight(h, j) {
+  const { x, capPremium, aggr, called } = rangeParams(h, j);
   return (cards, board) => {
     const p = PCT[classOf(cards)];
     let w = taper(p, x);
@@ -114,6 +122,16 @@ export function rangeWeight(h, j) {
     else if (called && !strong) w *= 0.45;
     return w;
   };
+}
+
+/** The same range estimate in words, for the coach's explanation. */
+export function rangeText(h, j) {
+  const r = rangeParams(h, j);
+  let t = "<b>" + r.pos + "</b>: " + r.why + " → 上位 約" + Math.round(Math.min(1, r.x) * 100) + "% のハンド";
+  if (r.aggr) t += "。フロップ以降にベット・レイズしたので、ボードに当たった手やドローを中心に（当たっていない手は約1/3に減らす）";
+  else if (r.called) t += "。フロップ以降にコールしたので、ボードに当たった手やドローを多めに（当たっていない手は約半分に減らす）";
+  else t += "。フロップ以降はチェックのみなので、絞り込みなし";
+  return t + "。";
 }
 
 /** Facts about the current decision used by bots and the coach. */

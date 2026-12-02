@@ -84,12 +84,18 @@ function buttons(P) {
   return s;
 }
 
+/** Where the estimated equity came from (postflop decisions only). */
+function basisHTML(d) {
+  if (!d.basis || !d.basis.length) return "";
+  return '<details class="basis"><summary>推定勝率の根拠</summary>' + d.basis.map((l) => (l.startsWith("<b>") && l.endsWith("</b>") ? "<h4>" + l.slice(3, -4) + "</h4>" : "<p>" + l + "</p>")).join("") + "</details>";
+}
+
 function fbCard(d, open) {
   const V = VERDICT[d.v];
   let s = '<div class="fb pfb" id="fb"><div class="verdict v-' + d.v + '"><span class="mark">' + V[0] + '</span><span class="word">' + V[1] + "</span>";
   s += '<span class="deckmsg">' + esc(STREET[d.street]) + "</span></div>";
   s += '<p class="note">あなた: <b>' + esc(d.chosen) + "</b>" + (d.v === "good" ? "" : " → 基本は <b>" + esc(d.bestName) + "</b>") + "</p>";
-  s += open ? '<ul class="notes">' + d.lines.map((l) => "<li>" + l + "</li>").join("") + "</ul>" : "";
+  s += open ? '<ul class="notes">' + d.lines.map((l) => "<li>" + l + "</li>").join("") + "</ul>" + basisHTML(d) : "";
   if (d.deckMsg) s += '<p class="fine">' + esc(d.deckMsg) + "</p>";
   return s + "</div>";
 }
@@ -100,7 +106,7 @@ function decisionsHTML(P) {
     const V = VERDICT[d.v];
     return '<details class="dec"' + (P.fb === "end" && d.v !== "good" ? " open" : "") + '><summary><span class="v-' + d.v + ' mk">' + V[0] + "</span>" + esc(STREET[d.street]) + "：" + esc(d.chosen) +
       (d.v === "good" ? "" : ' <span class="dim">→ ' + esc(d.bestName) + "</span>") + "</summary>" +
-      '<ul class="notes">' + d.lines.map((l) => "<li>" + l + "</li>").join("") + "</ul></details>";
+      '<ul class="notes">' + d.lines.map((l) => "<li>" + l + "</li>").join("") + "</ul>" + basisHTML(d) + "</details>";
   }).join("");
 }
 

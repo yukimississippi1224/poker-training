@@ -176,3 +176,54 @@ export function equity(hole, board, opps, iters, rng) {
   }
   return won / iters;
 }
+
+/**
+ * Same simulation as equity(), but also returns what the number is made of:
+ * win/tie shares, how often hero is ahead on the current board, and which hands beat hero.
+ */
+export function equityDetail(hole, board, opps, iters, rng) {
+  const used = new Set(hole.concat(board).map(id));
+  const base = newDeck().filter((c) => !used.has(id(c)));
+  let won = 0, wins = 0, ties = 0, ahead = 0;
+  const beatBy = {};
+  const nowMe = board.length >= 3 ? evalHand(hole.concat(board)) : 0;
+  for (let it = 0; it < iters; it++) {
+    const deck = base.slice();
+    let n = deck.length;
+    const draw = () => { const j = Math.floor(rng() * n); const c = deck[j]; deck[j] = deck[--n]; return c; };
+    const hands = [];
+    for (const w of opps) {
+      let h = null;
+      for (let t = 0; t < 25; t++) {
+        const c1 = draw(), c2 = draw();
+        if (!w || t === 24 || rng() < w([c1, c2], board)) { h = [c1, c2]; break; }
+        deck[n++] = c1; deck[n++] = c2;
+      }
+      hands.push(h);
+    }
+    if (nowMe && hands.every((h) => evalHand(h.concat(board)) <= nowMe)) ahead++;
+    const full = board.slice();
+    while (full.length < 5) full.push(draw());
+    const me = evalHand(hole.concat(full));
+    let best = true, tie = 1, top = -1;
+    for (const h of hands) {
+      const s = evalHand(h.concat(full));
+      if (s > top) top = s;
+      if (s > me) best = false;
+      else if (s === me) tie++;
+    }
+    if (best) { won += 1 / tie; if (tie > 1) ties++; else wins++; }
+    else { const k = catOf(top); beatBy[k] = (beatBy[k] || 0) + 1; }
+  }
+  return { eq: won / iters, win: wins / iters, tie: ties / iters, lose: 1 - (wins + ties) / iters, ahead: nowMe ? ahead / iters : null, beatBy, iters };
+}
+
+/** Unseen cards that turn hero's draw into a straight or better (only when hero has less now). */
+export function outsOf(hole, board) {
+  if (board.length < 3 || board.length > 4) return null;
+  const now = catOf(evalHand(hole.concat(board)));
+  if (now >= 4) return null;
+  const used = new Set(hole.concat(board).map(id));
+  const outs = newDeck().filter((c) => !used.has(id(c)) && catOf(evalHand(hole.concat(board, [c]))) >= 4 && catOf(evalHand(board.concat([c]))) < 4);
+  return outs.length ? outs : null;
+}

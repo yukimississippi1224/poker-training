@@ -107,7 +107,7 @@ function rangeExtras(state, sp, cls, fr) {
   const notes = conceptNotes(sp, cls, fr);
   const sn = suitednessNote(sp, cls);
   if (sn) notes.push(sn);
-  let h = notes.length ? '<ul class="notes">' + notes.map((n) => "<li>" + n + "</li>").join("") + "</ul>" : "";
+  let h = notes.length ? '<h3 class="more-h">詳しい解説</h3><ul class="notes">' + notes.map((n) => "<li>" + n + "</li>").join("") + "</ul>" : "";
   h += '<div class="sec tight"><h2>近いハンドとの比較</h2><div class="nb">';
   [cls, ...neighbors(cls)].forEach((c, i) => {
     const f = sp.hands[c];
@@ -150,9 +150,10 @@ function feedback(state) {
   const logic = sp.fixed
     ? { goal: sp.goal || "", logic: sp.logic || "", reasons: Object.fromEntries(opts.map((o) => [o.k, o.why])) }
     : rangeLogic(sp, q.cls, fr);
-  h += logic.logic ? whyBlock(opts, fr, ans, logic) : '<p class="note">' + explainLine(opts, ans, fr, sp.fixed ? sp.made : q.cls) + "</p>";
+  h += '<p class="note">' + explainLine(opts, ans, fr, sp.fixed ? sp.made : q.cls) + "</p>";
+  if (logic.logic) h += whyBlock(opts, fr, ans, logic);
   if (sp.fixed) {
-    h += '<h3 class="more-h">くわしく</h3><p class="note">' + esc(sp.why) + "</p>";
+    h += '<h3 class="more-h">詳しい解説</h3><p class="note">' + esc(sp.why) + "</p>";
     if (sp.points && sp.points.length) h += '<ul class="notes">' + sp.points.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>";
     h += '<p class="fine">頻度は手作業の目安で、ソルバーの計算結果ではありません。細かい%は当てにならないので「主力（半分以上）・混ぜる（15〜50%）・まれ（15%未満）・なし」で表示しています。主力か混ぜるを選べば正解です。</p>';
   } else {
